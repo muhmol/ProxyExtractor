@@ -1,10 +1,12 @@
 """Extract Telegram proxy links from one post of a public channel.
 
 Usage:
+    python extract_proxies.py                     asks for the address
     python extract_proxies.py "CHANNEL_ADDRESS"   newest post with proxies
     python extract_proxies.py "POST_ADDRESS"      one chosen post
 """
 import sys
+import traceback
 from html import unescape
 from urllib.parse import parse_qs, urlparse
 
@@ -77,10 +79,15 @@ def find_proxies(html, post_id=None):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         sys.exit(f'Usage: python {sys.argv[0]} "CHANNEL_ADDRESS"')
 
-    channel, post_id = parse_address(sys.argv[1])
+    if len(sys.argv) == 2:
+        address = sys.argv[1]
+    else:
+        address = input("Paste the channel or post address: ").strip().strip("\"'")
+
+    channel, post_id = parse_address(address)
     if not channel:
         sys.exit("That is not a Telegram channel or post address.")
 
@@ -106,4 +113,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1:
+        main()
+    else:  # no address given, for example after a double-click
+        try:
+            main()
+        except SystemExit as error:
+            print(error.code)  # show the message before the window closes
+        except Exception:
+            traceback.print_exc()
+        input("\nPress Enter to close...")
