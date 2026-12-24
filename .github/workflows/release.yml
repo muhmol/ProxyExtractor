@@ -59,15 +59,11 @@ jobs:
         with:
           merge-multiple: true
 
-      - name: Publish one release per platform
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for item in windows:Windows:.exe linux:Linux:; do
-            IFS=: read -r name system extension <<< "$item"
-            gh release create "$GITHUB_REF_NAME-$name" "ProxyExtractor-$name-$GITHUB_REF_NAME$extension" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "ProxyExtractor $system $GITHUB_REF_NAME" \
-              --notes "Download the program and run it. See the README for help."
-          done
+          gh release create "$GITHUB_REF_NAME" ProxyExtractor-* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ProxyExtractor $GITHUB_REF_NAME" \
+            --notes "Download the program for your system and run it. See the README for help."
