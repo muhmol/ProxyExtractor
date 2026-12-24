@@ -1,0 +1,74 @@
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]        # build and publish a release
+  workflow_dispatch:    # test the build from the Actions tab
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: macos-latest,   name: macos-arm64 }
+          - { os: ubuntu-24.04,   name: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install libraries
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build
+        run: pyinstaller --onefile --name proxy-extractor extract_proxies.py
+
+      - name: Check that the program starts
+        run: |
+          output=$(./dist/proxy-extractor nonsense 2>&1 || true)
+          echo "$output"
+          echo "$output" | grep "not a Telegram"
+
+      - name: Zip
+        run: |
+          program=dist/proxy-extractor
+          if [ "$RUNNER_OS" = "Windows" ]; then program=$program.exe; fi
+          python -m zipfile -c proxy-extractor-${{ matrix.name }}.zip "$program" README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: proxy-extractor-${{ matrix.name }}.zip
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Publish one release per platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for item in windows-x64:Windows macos-arm64:macOS linux-x64:Linux; do
+            name=${item%:*}      # for example windows-x64
+            system=${item#*:}    # for example Windows
+            gh release create "$GITHUB_REF_NAME-${name%-*}" "proxy-extractor-$name.zip" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Proxy Extractor $GITHUB_REF_NAME for $system" \
+              --notes "Download the zip, extract it and follow the README."
+          done
