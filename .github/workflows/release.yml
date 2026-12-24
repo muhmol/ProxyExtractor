@@ -11,9 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows-x64 }
-          - { os: macos-latest,   name: macos-arm64 }
-          - { os: ubuntu-24.04,   name: linux-x64 }
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-24.04,   name: linux }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -37,16 +36,17 @@ jobs:
           echo "$output"
           echo "$output" | grep "not a Telegram"
 
-      - name: Zip
+      - name: Name the program
         run: |
-          program=dist/proxy-extractor
-          if [ "$RUNNER_OS" = "Windows" ]; then program=$program.exe; fi
-          python -m zipfile -c proxy-extractor-${{ matrix.name }}.zip "$program" README.md
+          extension=""
+          if [ "$RUNNER_OS" = "Windows" ]; then extension=".exe"; fi
+          mkdir release
+          cp "dist/proxy-extractor$extension" "release/ProxyExtractor-${{ matrix.name }}-$GITHUB_REF_NAME$extension"
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: proxy-extractor-${{ matrix.name }}.zip
+          path: release/*
 
   release:
     needs: build
@@ -63,12 +63,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for item in windows-x64:Windows macos-arm64:macOS linux-x64:Linux; do
-            name=${item%:*}      # for example windows-x64
-            system=${item#*:}    # for example Windows
-            gh release create "$GITHUB_REF_NAME-${name%-*}" "proxy-extractor-$name.zip" \
+          for item in windows:Windows:.exe linux:Linux:; do
+            IFS=: read -r name system extension <<< "$item"
+            gh release create "$GITHUB_REF_NAME-$name" "ProxyExtractor-$name-$GITHUB_REF_NAME$extension" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Proxy Extractor $GITHUB_REF_NAME for $system" \
-              --notes "Download the zip, extract it and follow the README."
+              --title "ProxyExtractor $system $GITHUB_REF_NAME" \
+              --notes "Download the program and run it. See the README for help."
           done
